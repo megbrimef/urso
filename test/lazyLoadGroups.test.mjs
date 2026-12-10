@@ -33,6 +33,13 @@ function makeService() {
 }
 let loads = [], emitted = [];
 
+// Waits until `done()` holds, giving up after `timeoutMs`. Each stubbed stage is a setTimeout(0), which is ~16 ms
+// on Windows, so a two-group chain (four stages) does not reliably finish inside a fixed 50 ms sleep.
+const waitUntil = async (done, timeoutMs = 2000) => {
+  for (const start = Date.now(); !done() && Date.now() - start < timeoutMs;)
+    await new Promise(r => setTimeout(r, 5));
+};
+
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? (pass++, console.log('  PASS', name)) : (fail++, console.log('  FAIL', name)); };
 
@@ -107,7 +114,7 @@ console.log('\n[6] full lazy chain completes and re-arms for the next scene');
   // FIXED: Changed to use _groups field for lazy group storage instead of assets
   s._groups = { bonus: ['a'], outro: ['b'] };
   s._startLazyLoad();
-  await new Promise(r => setTimeout(r, 50));
+  await waitUntil(() => emitted.includes('lazy.finished'));
   check('both configured groups loaded in order', loads.join(',') === 'bonus,outro');
   check('LAZYLOAD_FINISHED emitted', emitted.includes('lazy.finished'));
   check('flag reset so a later scene can run again', s.lazyLoadProcessStarted === false);
