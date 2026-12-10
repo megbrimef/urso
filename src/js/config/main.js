@@ -7,7 +7,8 @@ let ConfigMain = {
     defaultScene: 'play', //default scene to display
     gamePath: '', //use assets from some gamePath directory, not from page was loaded
     useBinPath: false, // use assets from bin directory,
-    useAvifAtlases: false, // bin/ only: load atlases from images/<quality>/avif/ where the browser decodes AVIF; ?avif=0 turns it off
+    useAvifAtlases: false, // bin/ only: load atlases and .png images (as <name>.avif) from images/<quality>/avif/ where the browser decodes AVIF; ?avif=0 turns it off
+    useWebp: false, // bin/ only: a .png image or atlas image under images/ loads as its .webp twin (same folder, same name) where the browser decodes WebP but not AVIF (AVIF -> WebP -> PNG); ?webp=0 turns it off
     useUberJson: false, // bin/ only: take every json of bin/ from one bin/uber.json fetched before the first assets; ?uber=0 turns it off
     useTransport: false, // use transport module for connetcting with server
     gameContainerSelector: false, // CSS selector for element the canvas is appended to; falls back to document.body if not set
