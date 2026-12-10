@@ -3,10 +3,49 @@
 // prevents re-setting the same param value. This is clearer than tracking on the resolver itself.
 let _searchParamsApplied = false;
 
-// ADDED: once per game — whether the browser decodes AVIF (a promise until answered, then
+// ADDED: once per game — whether the browser decodes AVIF / WebP (a promise until answered, then
 // true / false) and the bin/uber.json bundle (a promise once requested). LibLoader is created per asset group.
 let _avifSupported = null;
+let _webpSupported = null;
 let _uberJson = null;
+
+/**
+ * ADDED: asks PIXI's detector whether the browser decodes an opt-in image format (bin/ only, `?<param>=0` turns it
+ * off for a session)
+ * @param {Boolean} optedIn - the Urso.config flag of the format
+ * @param {String} param - GET param that turns it off
+ * @param {Object} detector - PIXI.detectAvif / PIXI.detectWebp
+ * @returns {Promise<Boolean>}
+ */
+function askFormatSupport(optedIn, param, detector) {
+    const enabled = optedIn && Urso.config.useBinPath
+        && Urso.helper?.parseGetParams?.()[param] !== '0'
+        && detector;
+
+    return enabled
+        ? Promise.resolve().then(() => detector.test()).catch(() => false)
+        : Promise.resolve(false);
+}
+
+/**
+ * ADDED: with WebP on, an atlas image under bin/images/ loads as the .webp twin of its .png (same folder, same name);
+ * the atlas json stays one for both. Runs on the parsed json before PIXI's spritesheet parser reads meta.image.
+ * @returns {Object} PIXI load parser extension
+ */
+function createWebpAtlasImageParser() {
+    return {
+        extension: {
+            type: PIXI.ExtensionType.LoadParser,
+            priority: PIXI.LoaderParserPriority.High,
+            name: 'ursoWebpAtlasImage',
+        },
+        name: 'ursoWebpAtlasImage',
+        testParse: async (asset, resolvedAsset) => !!asset?.frames
+            && /\.png$/i.test(asset.meta?.image || '')
+            && (resolvedAsset?.src || '').includes('/bin/images/'),
+        parse: async (asset) => ({ ...asset, meta: { ...asset.meta, image: asset.meta.image.replace(/\.png$/i, '.webp') } }),
+    };
+}
 
 // ADDED: collapse the doubled slashes a gamePath with a trailing slash glued to '/bin/...' produced
 // (`v0.1.0//bin/...`): a local server serves it, a CDN on S3 answers 403 AccessDenied. A protocol's '//' is kept.
@@ -76,13 +115,23 @@ class LibLoader {
         const quality = Urso.getInstance('Modules.Assets.Service').getQuality();
         const splitted = path.split('/');
 
-        if (splitted[0] === 'images') {
-            splitted.splice(1, 0, quality);
-        }
+        const fileIndex = splitted.length - 1;
+        const isPngImage = splitted[0] === 'images'
+            && asset.type === Urso.types.assets.IMAGE
+            && /\.png$/i.test(splitted[fileIndex]);
 
-        // ADDED: an atlas from images/<quality>/avif/ where the browser decodes AVIF
-        if (_avifSupported === true && asset.type === Urso.types.assets.ATLAS)
-            splitted.splice(splitted.length - 1, 0, 'avif');
+        if (splitted[0] === 'images')
+            splitted.splice(1, 0, quality);
+
+        // ADDED: the best format the browser decodes, AVIF -> WebP -> PNG.
+        // AVIF: an atlas, or a .png image as <name>.avif, from images/<quality>/avif/
+        if (_avifSupported === true && (asset.type === Urso.types.assets.ATLAS || isPngImage)) {
+            const fileName = splitted.pop();
+            splitted.push('avif', isPngImage ? fileName.replace(/\.png$/i, '.avif') : fileName);
+        } else if (_webpSupported === true && isPngImage) {
+            // WebP: a .png image as its .webp twin next to it (atlas images: createWebpAtlasImageParser)
+            splitted.push(splitted.pop().replace(/\.png$/i, '.webp'));
+        }
 
         return this._getBinPath(splitted.join('/'));
     };
@@ -143,25 +192,42 @@ class LibLoader {
     }
 
     /**
-     * ADDED: opt-in AVIF atlases (Urso.config.useAvifAtlases, bin/ only, `?avif=0` turns it
-     * off for a session). Asks PIXI's own detector once per game.
+     * ADDED: opt-in AVIF atlases and .png images (Urso.config.useAvifAtlases, bin/ only, `?avif=0` turns it
+     * off for a session), the first choice of AVIF -> WebP -> PNG. Asks PIXI's own detector once per game.
      * @returns {Promise<Boolean>}
      */
     async _detectAvif() {
-        if (_avifSupported === null) {
-            const enabled = Urso.config.useAvifAtlases && Urso.config.useBinPath
-                && Urso.helper?.parseGetParams?.()['avif'] !== '0'
-                && PIXI.detectAvif;
-
-            _avifSupported = enabled
-                ? Promise.resolve().then(() => PIXI.detectAvif.test()).catch(() => false)
-                : Promise.resolve(false);
-        }
+        if (_avifSupported === null)
+            _avifSupported = askFormatSupport(Urso.config.useAvifAtlases, 'avif', PIXI.detectAvif);
 
         if (_avifSupported instanceof Promise)
             _avifSupported = !!(await _avifSupported);
 
         return _avifSupported;
+    }
+
+    /**
+     * ADDED: opt-in WebP images (Urso.config.useWebp, bin/ only, `?webp=0` turns it off for a session): a .png
+     * image or atlas image under bin/images/ loads as its .webp twin, the second choice of AVIF -> WebP -> PNG
+     * (asked only where AVIF is not decoded). Asks PIXI's own detector once per game and registers the atlas image
+     * parser once.
+     * @returns {Promise<Boolean>}
+     */
+    async _detectWebp() {
+        if (_webpSupported === null) {
+            _webpSupported = askFormatSupport(Urso.config.useWebp, 'webp', PIXI.detectWebp)
+                .then((supported) => {
+                    if (supported)
+                        PIXI.extensions.add(createWebpAtlasImageParser());
+
+                    return supported;
+                });
+        }
+
+        if (_webpSupported instanceof Promise)
+            _webpSupported = !!(await _webpSupported);
+
+        return _webpSupported;
     }
 
     /**
@@ -200,10 +266,12 @@ class LibLoader {
     }
 
     /**
-     * ADDED: AVIF detection and bin/uber.json before the first load; both opt-in, no-ops by default
+     * ADDED: AVIF / WebP detection and bin/uber.json before the first load; all opt-in, no-ops by default.
+     * WebP is asked only where AVIF is not decoded: AVIF -> WebP -> PNG.
      */
     async _prepareBinBundles() {
-        await this._detectAvif();
+        if (!(await this._detectAvif()))
+            await this._detectWebp();
 
         const useUber = Urso.config.useUberJson && Urso.config.useBinPath
             && Urso.helper?.parseGetParams?.()['uber'] !== '0';
@@ -283,7 +351,7 @@ class LibLoader {
 
         this._isRunning = true;
 
-        // ADDED: AVIF detection and bin/uber.json, both opt-in
+        // ADDED: AVIF / WebP detection and bin/uber.json, all opt-in
         await this._prepareBinBundles();
         this._lastLoadFailed = false;
         this._iterationNumber++;

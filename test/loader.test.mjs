@@ -172,7 +172,8 @@ console.log('\n[9] AVIF atlases are opt-in and asked once');
   await new FreshLoader()._detectAvif();
   check('the detector ran once per game', tests === 1);
   check('atlas goes to avif/', l._getLoadPath({ type: 1, path: 'images/atlas.json' }) === 'g/bin/images/high/avif/atlas.json');
-  check('an image does not', l._getLoadPath({ type: 6, path: 'images/a.png' }) === 'g/bin/images/high/a.png');
+  check('a .png image goes to avif/ as .avif', l._getLoadPath({ type: 6, path: 'images/a.png' }) === 'g/bin/images/high/avif/a.avif');
+  check('a .jpg image does not', l._getLoadPath({ type: 6, path: 'images/a.jpg' }) === 'g/bin/images/high/a.jpg');
 }
 
 console.log('\n[10] a single image from a scaled-down quality folder is loaded at that quality\'s resolution');
