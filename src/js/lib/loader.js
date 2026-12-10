@@ -328,17 +328,8 @@ class LibLoader {
                     }
                 }
 
-                //FIXME
-                // if (asset.type === Urso.types.assets.SPINE && asset.noAtlas) { // check SPINE in JSONATLAS
-                    // if (!params)
-                    //     params = {};
-
-                    // params.metadata = { spineAtlas: Urso.cache.getGlobalAtlas() };
-
-                    // //check for json in JSONATLAS
-                    // const jsonData = this._getJsonDataFromJsonAtlases(asset.key);
-
-                // }
+                // REMOVED: the commented-out noAtlas spine block — it handed pixi-spine the global atlas as load
+                // metadata; the spine-pixi-v8 loader takes none, the atlas is applied at object creation instead
 
                 // FIXED: collect assets for batch load instead of individual per-asset loads
                 assetsToLoad.push({

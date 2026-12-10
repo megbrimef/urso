@@ -63,17 +63,15 @@ Worth doing: rebuild incrementally by appending the new atlas's pages rather tha
 everything, or defer the rebuild to an idle frame. Measure first — the cost scales with total
 spine attachment count, which this repo has no fixture for.
 
-### 1.4 The noAtlasSpine path is half-disabled — `assets/service.js`
-Eight references, self-labelled `FIXME remove noAtlasSpine`. Spine assets flagged `noAtlas` are
-routed into a separate load pass whose metadata handling is commented out. Either finish it or
-delete the branch — but it needs a spine fixture to exercise, which this repo does not have.
-
 The other gaps once listed here are closed: the dead `_processLoadedImage` / `_processLoadedFont` /
 `_processLoadedBitmapFont` post-processing is deleted, `preloadAllImagesInGPU` is removed, and an
 `ATLAS` sourced from a `JSONATLAS` now logs an error naming the asset instead of vanishing.
 The texture resolution of quality tiers (once §1.3) is applied: a single image under `bin/images/<quality>/`
 is loaded at that quality's factor (`lib/loader.js` `_getResolution`), while atlases keep taking it from
 `meta.scale`.
+The half-disabled noAtlas spine path (once §1.4) is gone: a skeleton flagged `noAtlas` loads in its
+group's one batch like any other, since every skeleton resolves its regions through the global atlas;
+the flag stays for the asset build (`@urso/tools`).
 
 ---
 
@@ -187,5 +185,5 @@ the build is warning-free, and there are six test suites where there were none.
 4. **§2.3** — the observer's per-fire string allocation; small and self-contained.
 5. **§7** — widen coverage toward the template pipeline and the property proxy, where the two late
    bugs this branch caught were both hiding.
-6. **§1.2 – §1.4, §3.1, §3.3, §5** — the remainder, none of it urgent. Several need fixtures this
+6. **§1.2, §3.1, §3.3, §5** — the remainder, none of it urgent. Several need fixtures this
    repo lacks (spine, `bin` assets, a JSONATLAS).
