@@ -126,8 +126,6 @@ Every `fire()` concatenates a new string for the scene-scoped dispatch and walks
 
 ## 4. Correctness and design issues
 
-- `objects/propertyAdapter.js:269` — `Math.atan(xCatet / yCatet)` carries `//todo or yCatet/xCatet ?`. An unresolved question in the alignment math; worth a test rather than a comment.
-- `objects/propertyAdapter.js:307` — `// TODO: CHECK SCALE CAN BE NEGATIVE`; negative `scaleY` is rejected, which breaks flipped sprites.
 - `objects/styles.js:34` — style resolution ignores the parent (`//todo consider parent`), so the CSS-like inheritance the docs imply is not implemented.
 - `objects/styles.js:6-7` — the `Styles` singleton constructs a real `Models.Text` (and so a `PIXI.Text`) at startup purely to read defaults, and holds it forever.
 - `lib/tween.js` — completed tweens are reclaimed, but a tween that never completes (looping, or started and abandoned) is never freed, and `_update` iterates the map with `for...in` every frame.
@@ -180,8 +178,8 @@ the build is warning-free, and there are six test suites where there were none.
 1. **§2.1 / §2.2** — culling and render groups, once you can profile a real scene on target
    hardware. The knobs exist and default to today's behaviour; what is missing is evidence.
 2. **§3.2** — transport, if any game actually uses it. It is currently unreachable through config.
-3. **§4** — the correctness questions, starting with the alignment-math `atan` and negative
-   `scaleY`. Both want a test rather than an opinion.
+3. **§4** — the correctness questions. The alignment-math `atan` and negative `scaleY` are fixed
+   (742aa6b, `test/propertyAdapter.test.mjs`).
 4. **§2.3** — the observer's per-fire string allocation; small and self-contained.
 5. **§7** — widen coverage toward the template pipeline and the property proxy, where the two late
    bugs this branch caught were both hiding.
