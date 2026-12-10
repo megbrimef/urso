@@ -175,5 +175,44 @@ console.log('\n[9] AVIF atlases are opt-in and asked once');
   check('an image does not', l._getLoadPath({ type: 6, path: 'images/a.png' }) === 'g/bin/images/high/a.png');
 }
 
+console.log('\n[10] a single image from a scaled-down quality folder is loaded at that quality\'s resolution');
+{
+  // the asset build (@urso/tools) writes images/medium/ at 0.5 of the design size; an atlas carries its scale
+  // in meta.scale itself, so only single images need the resolution from the loader
+  global.Urso.getInstance = () => ({ getQuality: () => 'medium', getCurrentResolution: () => 0.5 });
+  global.Urso.config.gamePath = 'g/';
+  global.Urso.config.useAvifAtlases = false;
+  const l = new Loader();
+  const entry = (useBinPath, asset) => {
+    global.Urso.config.useBinPath = useBinPath;
+    return l._getLoadEntry({ key: 'k', ...asset });
+  };
+
+  const binImage = entry(true, { type: 6, path: 'images/a.png' });
+  check('bin/ image in images/ gets resolution 0.5', binImage.data?.resolution === 0.5);
+  check('its src is the medium file', binImage.src === 'g/bin/images/medium/a.png');
+  check('bin/ atlas gets no resolution (meta.scale applies)', entry(true, { type: 1, path: 'images/atlas.json' }).data === undefined);
+  check('bin/ image outside images/ gets none', entry(true, { type: 6, path: 'ui/a.png' }).data === undefined);
+  check('absolute image path gets none', entry(true, { type: 6, path: 'https://other/images/a.png' }).data === undefined);
+  check('assets/ image (no quality folders) gets none', entry(false, { type: 6, path: 'images/a.png' }).data === undefined);
+
+  global.Urso.getInstance = () => ({ getQuality: () => 'high', getCurrentResolution: () => 1 });
+  check('high quality (factor 1) adds no data', entry(true, { type: 6, path: 'images/a.png' }).data === undefined);
+
+  // and the entry is what PIXI.Assets.add receives
+  global.Urso.getInstance = () => ({ getQuality: () => 'medium', getCurrentResolution: () => 0.5 });
+  global.Urso.config.useBinPath = true;
+  const added = [];
+  const originalAdd = global.PIXI.Assets.add;
+  global.PIXI.Assets.add = (entries) => added.push(...entries);
+  loadBehaviour = () => ({ img: {} });
+  const loader = new Loader();
+  loader._storeAsset = () => {};
+  loader.addAsset({ type: 6, key: 'img', path: 'images/a.png' });
+  await loader.start(() => {});
+  global.PIXI.Assets.add = originalAdd;
+  check('PIXI.Assets.add got the resolution', added.length === 1 && added[0].data?.resolution === 0.5);
+}
+
 console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILURES'} — ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
