@@ -201,47 +201,24 @@ class ModulesAssetsService {
         let loader = Urso.getInstance('Lib.Loader');
         //load update callback
         loader.setOnLoadUpdate((params) => { updateCallback(Math.floor(params.progress)); });
-        const noAtlasSpines = [];
-        
+
+        // REMOVED: the separate load pass for spines flagged noAtlas. It dates from the pixi-spine loader, which
+        // fetched a skeleton's .atlas along with its json unless it was handed one, so those skeletons had to wait
+        // for the atlases. The spine-pixi-v8 loader reads the skeleton data only, and every skeleton resolves its
+        // regions through the global atlas when its object is created (objects/models/spine.js), so a noAtlas
+        // skeleton loads like any other. The pass also ran after the group's progress had reported 100.
         for (let assetModel of assetsSpace[group])
             if (assetModel.type !== Urso.types.assets.ATLAS && assetModel.type !== Urso.types.assets.JSONATLAS)
-                if (!Urso.cache.getFile(assetModel.key)) { // FIXED: cache is keyed by asset key, not path — changed lookup from assetModel.path to assetModel.key
-                    //filter noAtlas Spine files
-
-                    //FIXME remove noAtlasSpine
-                    if (assetModel.type === Urso.types.assets.SPINE && assetModel.noAtlas) {
-                        noAtlasSpines.push(assetModel);
-                    } else
-                        this._addAssetToLoader(assetModel, loader);
-                }
+                if (!Urso.cache.getFile(assetModel.key)) // FIXED: cache is keyed by asset key, not path — changed lookup from assetModel.path to assetModel.key
+                    this._addAssetToLoader(assetModel, loader);
 
         loader.start(
             async () => {
                 await this._processLoadedAssets(assetsSpace, group);
-                this._loadNoAtlasSpines(noAtlasSpines, () => {
-                    this.emit(Urso.events.MODULES_ASSETS_GROUP_LOADED, group);
-                    callback();
-                });
+                this.emit(Urso.events.MODULES_ASSETS_GROUP_LOADED, group);
+                callback();
             }
         );
-    }
-
-    /**
-     * load spines without .atlas files
-     * @param {Array} noAtlasSpines
-     * @param {Function} callback
-     * @returns
-     */
-    _loadNoAtlasSpines(noAtlasSpines, callback) {
-        if (!noAtlasSpines.length)
-            return callback();
-
-        let loader = Urso.getInstance('Lib.Loader');
-
-        for (let assetModel of noAtlasSpines)
-            this._addAssetToLoader(assetModel, loader);
-
-        loader.start(callback);
     }
 
     /**
