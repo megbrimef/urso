@@ -88,6 +88,42 @@ class LibLoader {
     };
 
     /**
+     * ADDED: the resolution a single image is loaded with. Under bin/, an image in images/ is fetched from
+     * images/<quality>/, which the asset build scales down by that quality's factor (@urso/tools ImageAsset), and
+     * nothing in the file says so. Without the factor as its resolution such a texture draws at the scaled pixel
+     * size: a medium (0.5) picture comes out at half its design size. Atlases are not affected — the packer writes
+     * the factor into meta.scale and the PIXI spritesheet parser applies it — and spine textures are copied unscaled.
+     * @param {Object} asset
+     * @returns {Number}
+     */
+    _getResolution(asset) {
+        const isQualityScaledImage = Urso.config.useBinPath
+            && asset.type === Urso.types.assets.IMAGE
+            && asset.path.indexOf('http') !== 0
+            && asset.path.split('/')[0] === 'images';
+
+        if (!isQualityScaledImage)
+            return 1;
+
+        return Urso.getInstance('Modules.Assets.Service').getCurrentResolution();
+    }
+
+    /**
+     * ADDED: the PIXI.Assets entry of an asset; `data` carries the texture resolution when it is not 1
+     * @param {Object} asset
+     * @returns {Object}
+     */
+    _getLoadEntry(asset) {
+        const loadEntry = { alias: asset.key, src: this._getLoadPath(asset) };
+        const resolution = this._getResolution(asset);
+
+        if (resolution !== 1)
+            loadEntry.data = { resolution };
+
+        return loadEntry;
+    }
+
+    /**
      * ADDED: Urso.config.gamePath with a trailing slash. A wrapper may set it without one, and assets/ paths are
      * glued straight to it (`v0.1.0assets/...`). An empty gamePath stays empty.
      * @returns {String}
@@ -304,11 +340,10 @@ class LibLoader {
 
                 // }
 
-                const loadPath = this._getLoadPath(asset);
                 // FIXED: collect assets for batch load instead of individual per-asset loads
                 assetsToLoad.push({
                     asset,
-                    loadEntry: { alias: asset.key, src: loadPath }
+                    loadEntry: this._getLoadEntry(asset)
                 });
             }
 
