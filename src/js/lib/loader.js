@@ -169,6 +169,10 @@ class LibLoader {
         if (resolution !== 1)
             loadEntry.data = { resolution };
 
+        // FIXED: PIXI 8 has no parser for .html and failed the whole batch; an HTML asset loads as text
+        if (asset.type === Urso.types.assets.HTML)
+            loadEntry.parser = 'text';
+
         return loadEntry;
     }
 
