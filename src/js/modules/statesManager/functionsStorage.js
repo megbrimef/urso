@@ -32,7 +32,8 @@ class ModulesStatesManagerFunctionsStorage {
 
             Promise.all(promises).then(onFinishCallback);
         } else {
-            onFinishCallback();
+            //finish asynchronously, as with run functions: a synchronous finish breaks Race/All start loops
+            Promise.resolve().then(onFinishCallback);
         }
     }
 
