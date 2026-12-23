@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm install          # or yarn
 npm run dev          # vite dev server, serves index.html which imports src/js/index.js
-npm test             # six Node smoke suites, chained with && (see below)
+npm test             # Node smoke suites under test/, chained with && (see below)
 npm run build:prod   # vite lib build -> build/js/index.js (ES, minified, deps external)
 npm run watch        # build in watch mode
 npm run serve        # preview a produced build
@@ -20,8 +20,9 @@ npm run serve        # preview a produced build
 `npm test` runs plain Node ESM scripts under `test/` — no framework. Each stubs the
 `Urso` global, imports the real source file, and exits non-zero on failure. They cover
 the type-selector index, the lazy-load group state machine, the asset loader's
-success/error/retry contract, texture-cache key handling, asset placeholders, and
-styles. Everything else — the template→assets→objects→components pipeline, the
+success/error/retry contract, texture-cache key handling, asset placeholders, styles,
+and the states manager's Race/All finishing with actions that have no implementation.
+Everything else — the template→assets→objects→components pipeline, the
 instance factory's mode/mixin resolution, the property proxy — is uncovered. There is
 still no linter or formatter.
 
