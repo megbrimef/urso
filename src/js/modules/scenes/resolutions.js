@@ -5,6 +5,9 @@ class ModulesScenesResolutions {
         this._activeResolution = false; //object
         this._templateSize = { orientation: 0, width: 0, height: 0 };
         this._currentOrientation = null;
+        this._sizeContainer = null; // the element Urso.config.sizeContainerSelector found, watched for its size
+        this._sizeContainerObserver = null;
+        this._sizeContainerSize = null;
 
         this.refreshSceneSize = this.refreshSceneSize.bind(this);
         this.preResize = this.preResize.bind(this);
@@ -73,6 +76,8 @@ class ModulesScenesResolutions {
         const container = Urso.config.sizeContainerSelector && document.querySelector(Urso.config.sizeContainerSelector);
         const useContainer = container && container.offsetWidth && container.offsetHeight;
 
+        this._watchSizeContainer(useContainer ? container : null);
+
         let windowSize = {
             width: useContainer ? container.offsetWidth : window.innerWidth,
             height: useContainer ? container.offsetHeight : window.innerHeight
@@ -84,6 +89,37 @@ class ModulesScenesResolutions {
         }
 
         return windowSize;
+    }
+
+    /**
+     * the container can change its size while the window keeps its own (a host page's side panel takes its room): its
+     * resize goes through the browser events as the window's does (pre resize, resize), or the canvas stays as it was
+     * and drifts apart from the host page's HUD. A callback with the size unchanged (the first one, on observe) is
+     * skipped.
+     * @param {HTMLElement|null} container
+     */
+    _watchSizeContainer(container) {
+        if (container === this._sizeContainer || typeof ResizeObserver === 'undefined')
+            return;
+
+        this._sizeContainerObserver?.disconnect();
+        this._sizeContainerObserver = null;
+        this._sizeContainer = container;
+        this._sizeContainerSize = container && { width: container.offsetWidth, height: container.offsetHeight };
+
+        if (!container)
+            return;
+
+        this._sizeContainerObserver = new ResizeObserver(() => {
+            const { offsetWidth: width, offsetHeight: height } = container;
+
+            if (width === this._sizeContainerSize.width && height === this._sizeContainerSize.height)
+                return;
+
+            this._sizeContainerSize = { width, height };
+            Urso.browserEvents.resizeHandler();
+        });
+        this._sizeContainerObserver.observe(container);
     }
 
     _getOrientation(windowSize) {
