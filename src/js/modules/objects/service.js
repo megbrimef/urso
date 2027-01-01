@@ -198,6 +198,7 @@ class ModulesObjectsService {
         child.parent = null;
         let childIndex = parent.contents.indexOf(child);
         parent.contents.splice(childIndex, 1);
+        parent._baseObject.removeSlotObject?.(child._baseObject);
         parent._baseObject.removeChild(child._baseObject);
 
         if (!doNotRefreshStylesFlag)
